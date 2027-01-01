@@ -1,39 +1,106 @@
-# APK Lab — Visor e Inspector Local de APK
+<div align="center">
+  <img src="docs/images/banner.jpg" alt="APK Lab: inspecciona apps de Android desde tu computadora" width="100%" />
 
-Entorno local ligero para inspeccionar archivos `.apk` en Windows **sin necesidad de copiarlos a un teléfono Android**.
+  <h1>APK Lab</h1>
+  <p><strong>Revisa qué hace una app de Android antes de instalarla en tu teléfono.</strong></p>
 
-Usa únicamente la biblioteca estándar de Python + tus herramientas ya instaladas de Android SDK (`aapt2`, `apksigner`, `adb`, `android`).
+  <p>
+    <img src="https://img.shields.io/badge/Windows-Escritorio-0b0f17?style=flat-square&logo=windows" alt="Windows" />
+    <img src="https://img.shields.io/badge/100%25_Local-Sin_subir_archivos-22c55e?style=flat-square" alt="100% Local" />
+    <img src="https://img.shields.io/badge/Gratis-Sin_cuenta-38bdf8?style=flat-square" alt="Gratis y sin cuenta" />
+    <img src="https://img.shields.io/badge/Idioma-Espa%C3%B1ol-6366f1?style=flat-square" alt="Español" />
+  </p>
 
-## Cómo iniciarlo
+  <p>
+    <a href="#para-qué-sirve">Para qué sirve</a> ·
+    <a href="#cómo-se-ve">Cómo se ve</a> ·
+    <a href="#cómo-funciona">Cómo funciona</a> ·
+    <a href="#qué-puedes-hacer">Qué puedes hacer</a> ·
+    <a href="#cómo-empezar">Cómo empezar</a> ·
+    <a href="#preguntas-frecuentes">Preguntas frecuentes</a>
+  </p>
+</div>
 
-1. Haz doble clic en `Iniciar-APK-Lab.bat` (o ejecuta `python server.py` dentro de esta carpeta).
-2. Se abrirá automáticamente `http://127.0.0.1:8787` en tu navegador.
-3. Puedes:
-   - Arrastrar cualquier `.apk` a la ventana.
-   - Seleccionar un archivo desde el disco o pegar su ruta completa.
-   - Hacer clic en cualquiera de los APKs detectados automáticamente en `C:\Users\Drhapso\Documents\PROYECTOS IA INDEPENDIENTES`.
+---
 
-## Qué puedes inspeccionar
+## Para qué sirve
 
-- **Resumen:** vista previa estilo teléfono, ícono real (PNG/WebP o Adaptive Icon XML renderizado a SVG), badges de compilación (`DEBUGGABLE`/`RELEASE`, firma, llave debug), auditoría rápida de seguridad y calidad, distribución del tamaño del APK y hashes (MD5, SHA-1, SHA-256).
-- **Manifiesto:** `AndroidManifest.xml` reconstruido en XML legible o `xmltree` crudo, con buscador y copia rápida.
-- **Permisos:** clasificados por riesgo (`Especial`, `Sensible / Runtime`, `Personalizado`, `Normal`) con descripción en español, `uses-feature`, `queries` y librerías.
-- **Componentes:** `Activities`, `Services`, `Receivers` y `Providers` con estado `exported`, permisos requeridos e `intent-filters`.
-- **Firma:** verificación real con `apksigner`, esquemas activos (`v1`, `v2`, `v3`, `v3.1`, `v4`, `SourceStamp`), firmantes, huellas digitales y fechas de validez (v1).
-- **DEX y Nativo:** métricas de cada `classes*.dex` (incluyendo porcentaje del límite de 65,536 métodos), librerías `.so` por ABI, verificación de alineación de página de 16 KB (Android 15+), paquetes principales y explorador de clases.
-- **Contenido:** explorador interno del ZIP con vista previa de imágenes, XML binarios decodificados con `aapt2`, texto/JSON y volcado hexadecimal para binarios, más descarga individual.
-- **Recursos:** idiomas, densidades, etiquetas localizadas y muestra del pool de cadenas de `resources.arsc`.
-- **Emulador / ADB:** control integrado del emulador local desde la interfaz web (crear AVD eligiendo perfil, iniciar con opción `--cold`/`--headless`, detener, eliminar, ver consola de logs en vivo, instalar y abrir el APK con un clic, y capturar pantalla en vivo con botones `Atrás`, `Inicio` y `Recientes`).
-- **Exportación:** descarga el informe completo en Markdown (`.md`) o datos estructurados en JSON.
+Cuando descargas un instalador de Android (un archivo `.apk`) desde fuera de la tienda oficial, es normal preguntarse si es seguro, qué permisos te va a pedir o cuánto espacio ocupa.
 
-## Emulador Android local (opcional)
+**APK Lab** abre ese archivo directamente en tu computadora Windows y te lo muestra en español claro. Así puedes revisar la app con tranquilidad **sin necesidad de pasarla primero a tu teléfono**.
 
-Para preparar el SDK del emulador (descarga ~1.5–2.5 GB) y crear un AVD desde terminal:
+---
 
-```powershell
-.\setup-emulator.ps1
+## Cómo se ve
+
+<div align="center">
+  <img src="docs/images/preview.jpg" alt="Vista de referencia de APK Lab con vista previa de teléfono, semáforo de permisos y resumen de la aplicación" width="92%" />
+  <p><em>Vista de referencia: a la izquierda aparece cómo se verá la app en un teléfono; a la derecha, su estado general, permisos por nivel de riesgo y controles.</em></p>
+</div>
+
+---
+
+## Cómo funciona
+
+```mermaid
+flowchart LR
+    A["1. Elige tu archivo APK"] --> B["2. Revisa en español"]
+    B --> C["3. Pruébala o guarda tu informe"]
 ```
 
-Una vez instalado `emulator` y una imagen de sistema, puedes crear, iniciar, detener y probar el APK directamente desde la pestaña **Emulador / ADB** de APK Lab (o con el botón **Emulador** en la barra superior).
+1. **Arrastra** cualquier archivo `.apk` dentro de la ventana (o elige uno de los que ya encuentra automáticamente en tu carpeta de proyectos).
+2. **Consulta** de un vistazo su ícono, versión, revisión rápida de seguridad y todos los permisos explicados con palabras sencillas.
+3. **Decide** con confianza si la instalas, pruébala en el teléfono virtual opcional o descarga un resumen listo para compartir.
 
-> Ten en cuenta que en un equipo con 8 GB de RAM el emulador consume bastante memoria mientras está encendido; usa el perfil `small_phone` y ciérralo con **Detener** al terminar tus pruebas.
+---
+
+## Qué puedes hacer
+
+| Sección | Qué te muestra |
+| :--- | :--- |
+| **Resumen visual** | Vista previa tipo teléfono con el ícono real de la app, su versión, compatibilidad con Android y una revisión rápida de seguridad y calidad. |
+| **Permisos en español** | Todos los accesos que pide la app (cámara, ubicación, micrófono, contactos, etc.) ordenados por nivel de cuidado: **Especial**, **Sensible**, **Personalizado** y **Normal**. |
+| **Verificación de firma** | Te ayuda a saber si el archivo está firmado correctamente, quién lo firmó y hasta cuándo es válida su firma. |
+| **Pantallas y funciones** | Lista clara de las pantallas y tareas que la app puede abrir o realizar dentro de tu teléfono. |
+| **Contenido interno** | Explora las imágenes, textos, idiomas y archivos que vienen guardados dentro de la app, con opción de guardar cualquiera por separado. |
+| **Tamaño y rendimiento** | Muestra qué parte de la app ocupa más espacio y si está bien preparada para teléfonos modernos. |
+| **Teléfono virtual (opcional)** | Abre un Android de prueba en tu computadora para instalar la app con un clic, verla en vivo y usar botones de **Atrás**, **Inicio** y **Recientes**. |
+| **Guardar informe** | Descarga un resumen completo para revisarlo después o enviárselo a alguien más. |
+
+---
+
+## Cómo empezar
+
+1. Abre la carpeta de **APK Lab** en tu computadora.
+2. Haz **doble clic en `Iniciar-APK-Lab.bat`**.
+3. Tu navegador se abrirá automáticamente con la herramienta lista para usar.
+4. Arrastra cualquier archivo `.apk` a la pantalla, selecciona uno desde tu disco o haz clic en alguno de los que aparezcan detectados.
+
+> [!TIP]
+> **¿Quieres probar apps en el teléfono virtual?**
+> Puedes prepararlo una sola vez desde la guía opcional `setup-emulator.ps1` y después encenderlo y apagarlo desde la pestaña **Emulador / ADB**.
+> Si tu computadora tiene **8 GB de memoria RAM**, elige el perfil de teléfono pequeño (`small_phone`) y ciérralo con **Detener** cuando termines.
+
+---
+
+## Tu privacidad primero
+
+> [!NOTE]
+> **Nada sale de tu computadora.**
+> APK Lab analiza los archivos directamente en tu equipo. No sube tus apps a internet, no pide registro y no incluye anuncios.
+
+---
+
+## Preguntas frecuentes
+
+**¿Necesito conectar mi teléfono por cable?**
+No. Todo ocurre en tu computadora Windows sin necesidad de usar tu celular.
+
+**¿Tengo que pagar o crear una cuenta?**
+No. Es completamente gratuito y funciona sin iniciar sesión.
+
+**¿Sirve para saber si una app es peligrosa?**
+Te ofrece señales muy útiles (permisos sensibles, revisión rápida de seguridad, estado de la firma y si está preparada para uso normal o solo para pruebas) para que tomes una mejor decisión antes de instalarla.
+
+**¿Se instala algo en mi navegador o en la nube?**
+No. La ventana se abre en tu navegador solo para mostrarte una interfaz cómoda, pero todo ocurre dentro de tu propia computadora.
