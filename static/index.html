@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>APK Lab — Visor e Inspector Local</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 16V9a7 7 0 0 1 14 0v7"/>
+            <rect x="4" y="10" width="16" height="10" rx="3"/>
+            <path d="M8 3 9.5 5.5M16 3l-1.5 2.5"/>
+            <circle cx="9.5" cy="14.5" r="1" fill="currentColor" stroke="none"/>
+            <circle cx="14.5" cy="14.5" r="1" fill="currentColor" stroke="none"/>
+          </svg>
+        </div>
+        <div>
+          <h1>APK Lab</h1>
+          <span class="subtitle">Inspector local de paquetes Android</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <label class="btn btn-primary" for="apkFileInput">
+          <span>+ Abrir APK</span>
+          <input id="apkFileInput" type="file" accept=".apk" hidden />
+        </label>
+        <button class="btn" id="btnQuickEmu" disabled title="Abrir controles del emulador local">
+          <span class="status-dot" id="emuDot"></span>
+          <span>Emulador</span>
+        </button>
+        <button class="btn" id="btnExportMd" disabled>Informe .MD</button>
+        <button class="btn" id="btnExportJson" disabled>JSON</button>
+        <button class="btn btn-ghost" id="btnSwitchApk" style="display:none;">Cambiar APK</button>
+      </div>
+    </header>
+
+    <!-- Status Banner / Toast -->
+    <div id="toast" class="toast hidden" role="status"></div>
+
+    <!-- Landing / Loader View -->
+    <main id="loaderView" class="loader-view">
+      <section class="dropzone" id="dropzone">
+        <div class="dropzone-icon">
+          <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M12 16V4m0 0-4 4m4-4 4 4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h2>Arrastra un archivo <code>.apk</code> aquí</h2>
+        <p>Analiza manifiesto, permisos, componentes exportados, firmas, clases DEX, librerías nativas y contenido interno en segundos, sin pasarlo a tu teléfono.</p>
+        <div class="loader-controls">
+          <label class="btn btn-primary" for="apkFileInput">Seleccionar archivo APK</label>
+          <div class="path-loader">
+            <input id="pathInput" type="text" placeholder="O pega la ruta local completa (ej. C:\ruta\app-debug.apk)" />
+            <button class="btn" id="btnLoadPath">Analizar</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="discovered-section">
+        <div class="section-head">
+          <h3>APKs detectados en tu carpeta de proyectos</h3>
+          <button class="btn btn-ghost btn-sm" id="btnRefreshApks">Actualizar</button>
+        </div>
+        <div id="localApkList" class="apk-cards-grid">
+          <p class="muted">Buscando APKs locales…</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay hidden">
+      <div class="spinner"></div>
+      <p id="loadingText">Analizando APK con Android Build-Tools…</p>
+    </div>
+
+    <!-- Inspector View -->
+    <main id="inspectorView" class="inspector-view hidden">
+      <!-- App Hero -->
+      <section class="app-hero card">
+        <div class="hero-left">
+          <img id="heroIcon" class="app-icon" alt="Ícono de la aplicación" />
+          <div class="hero-meta">
+            <div class="hero-title-row">
+              <h2 id="heroLabel">—</h2>
+              <span id="heroBuildBadges" class="badges-row"></span>
+            </div>
+            <div class="hero-pkg" id="heroPackage">—</div>
+            <div class="hero-file-meta" id="heroFileMeta">—</div>
+          </div>
+        </div>
+        <div class="hero-stats">
+          <div class="stat-pill">
+            <span class="stat-label">Versión</span>
+            <strong id="statVersion">—</strong>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Mín. Android</span>
+            <strong id="statMinSdk">—</strong>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Target API</span>
+            <strong id="statTargetSdk">—</strong>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Tamaño APK</span>
+            <strong id="statSize">—</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tabs Navigation -->
+      <nav class="tabs" id="tabsNav" role="tablist">
+        <button class="tab active" data-tab="overview">Resumen</button>
+        <button class="tab" data-tab="manifest">Manifiesto</button>
+        <button class="tab" data-tab="permissions">Permisos <span class="tab-count" id="cntPerms">0</span></button>
+        <button class="tab" data-tab="components">Componentes <span class="tab-count" id="cntComps">0</span></button>
+        <button class="tab" data-tab="signature">Firma</button>
+        <button class="tab" data-tab="dex">DEX y Nativo</button>
+        <button class="tab" data-tab="files">Contenido <span class="tab-count" id="cntFiles">0</span></button>
+        <button class="tab" data-tab="resources">Recursos</button>
+        <button class="tab" data-tab="emulator">Emulador / ADB</button>
+      </nav>
+
+      <!-- TAB: OVERVIEW -->
+      <section class="tab-panel active" id="tab-overview">
+        <div class="overview-grid">
+          <!-- Phone Preview Card -->
+          <div class="card phone-preview-card">
+            <h3>Vista previa de app</h3>
+            <div class="phone-frame">
+              <div class="phone-notch"></div>
+              <div class="phone-screen">
+                <div class="phone-statusbar">
+                  <span>12:00</span>
+                  <span id="phoneSdkTag">API —</span>
+                </div>
+                <div class="phone-app-tile">
+                  <img id="phoneIcon" alt="" />
+                  <div class="phone-app-name" id="phoneLabel">—</div>
+                </div>
+                <div class="phone-info-list" id="phoneInfoList"></div>
+              </div>
+              <div class="phone-homebar"></div>
+            </div>
+          </div>
+
+          <div class="overview-right">
+            <!-- Audit Card -->
+            <div class="card">
+              <div class="card-head">
+                <h3>Auditoría rápida de seguridad y calidad</h3>
+                <span id="auditSummary" class="muted"></span>
+              </div>
+              <div id="auditList" class="audit-list"></div>
+            </div>
+
+            <!-- Size Breakdown -->
+            <div class="card">
+              <h3>Distribución del tamaño del APK</h3>
+              <div id="sizeStackedBar" class="stacked-bar"></div>
+              <div id="sizeLegend" class="size-legend"></div>
+            </div>
+
+            <!-- Key Properties -->
+            <div class="card">
+              <h3>Características clave e integridad</h3>
+              <div id="propertiesGrid" class="kv-grid"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: MANIFEST -->
+      <section class="tab-panel" id="tab-manifest">
+        <div class="card">
+          <div class="toolbar">
+            <input id="manifestSearch" type="search" placeholder="Buscar en AndroidManifest.xml…" />
+            <div class="segmented">
+              <button class="seg-btn active" data-manifest-mode="xml">XML legible</button>
+              <button class="seg-btn" data-manifest-mode="raw">xmltree crudo</button>
+            </div>
+            <button class="btn btn-sm" id="btnCopyManifest">Copiar</button>
+          </div>
+          <pre id="manifestViewer" class="code-viewer"></pre>
+        </div>
+      </section>
+
+      <!-- TAB: PERMISSIONS -->
+      <section class="tab-panel" id="tab-permissions">
+        <div class="card">
+          <div class="toolbar">
+            <input id="permSearch" type="search" placeholder="Filtrar permisos…" />
+            <div class="filter-chips" id="permRiskFilters">
+              <button class="chip active" data-risk="all">Todos</button>
+              <button class="chip" data-risk="special">Especiales</button>
+              <button class="chip" data-risk="high">Sensibles / Runtime</button>
+              <button class="chip" data-risk="custom">Personalizados</button>
+              <button class="chip" data-risk="normal">Normales</button>
+            </div>
+          </div>
+          <div id="permsList" class="perms-list"></div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>Características de hardware/software (<code>uses-feature</code>)</h3>
+            <div id="featuresList" class="simple-list"></div>
+          </div>
+          <div class="card">
+            <h3>Consultas de paquetes (<code>queries</code>) y librerías</h3>
+            <div id="queriesList" class="simple-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: COMPONENTS -->
+      <section class="tab-panel" id="tab-components">
+        <div class="card">
+          <div class="toolbar">
+            <input id="compSearch" type="search" placeholder="Buscar componente o intent-filter…" />
+            <div class="filter-chips" id="compTypeFilters">
+              <button class="chip active" data-ctype="all">Todos</button>
+              <button class="chip" data-ctype="activities">Activities</button>
+              <button class="chip" data-ctype="services">Services</button>
+              <button class="chip" data-ctype="receivers">Receivers</button>
+              <button class="chip" data-ctype="providers">Providers</button>
+              <button class="chip" data-ctype="exported">Solo exportados</button>
+            </div>
+          </div>
+          <div id="compsList" class="comps-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB: SIGNATURE -->
+      <section class="tab-panel" id="tab-signature">
+        <div class="two-col">
+          <div class="card">
+            <h3>Estado de verificación y esquemas</h3>
+            <div id="sigSchemes"></div>
+          </div>
+          <div class="card">
+            <h3>Firmantes y huellas digitales</h3>
+            <div id="sigSigners"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Salida completa de <code>apksigner</code></h3>
+          <pre id="sigRaw" class="code-viewer compact"></pre>
+        </div>
+      </section>
+
+      <!-- TAB: DEX & NATIVE -->
+      <section class="tab-panel" id="tab-dex">
+        <div class="two-col">
+          <div class="card">
+            <h3>Archivos DEX y límite de métodos (65,536)</h3>
+            <div id="dexFilesList"></div>
+          </div>
+          <div class="card">
+            <h3>Librerías nativas (<code>lib/*.so</code>) y alineación 16 KB</h3>
+            <div id="nativeLibsList"></div>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <h3>Paquetes principales por número de clases</h3>
+            <div id="topPackagesList" class="bars-list"></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h3>Explorador de clases DEX</h3>
+              <input id="classSearch" type="search" class="inline-search" placeholder="Filtrar clases…" />
+            </div>
+            <div id="classesList" class="classes-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: FILES -->
+      <section class="tab-panel" id="tab-files">
+        <div class="files-split">
+          <div class="card files-table-card">
+            <div class="toolbar">
+              <input id="fileSearch" type="search" placeholder="Buscar ruta dentro del APK…" />
+              <select id="fileCatFilter">
+                <option value="all">Todas las categorías</option>
+                <option value="DEX">DEX</option>
+                <option value="Nativo">Nativo</option>
+                <option value="Recursos">Recursos</option>
+                <option value="Assets">Assets</option>
+                <option value="META-INF">META-INF</option>
+                <option value="Manifiesto">Manifiesto</option>
+                <option value="Metadatos">Metadatos</option>
+                <option value="Otros">Otros</option>
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Ruta</th>
+                    <th>Categoría</th>
+                    <th class="num">Comprimido</th>
+                    <th class="num">Original</th>
+                    <th class="num">Ahorro</th>
+                  </tr>
+                </thead>
+                <tbody id="filesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card file-preview-card">
+            <div class="card-head">
+              <h3 id="previewTitle">Vista previa de archivo</h3>
+              <a id="previewDownload" class="btn btn-sm hidden" href="#">Descargar</a>
+            </div>
+            <div id="previewContent" class="preview-body">
+              <p class="muted">Haz clic en cualquier archivo de la lista para inspeccionarlo (XML binario decodificado, imágenes PNG/WebP, JSON, texto o volcado hexadecimal).</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: RESOURCES -->
+      <section class="tab-panel" id="tab-resources">
+        <div class="two-col">
+          <div class="card">
+            <h3>Idiomas y densidades soportadas</h3>
+            <div id="localesView"></div>
+          </div>
+          <div class="card">
+            <h3>Etiquetas localizadas (<code>application-label</code>)</h3>
+            <div id="labelsView" class="kv-grid"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>Muestra del pool de cadenas (<code>resources.arsc</code>)</h3>
+            <input id="stringsSearch" type="search" class="inline-search" placeholder="Buscar texto…" />
+          </div>
+          <p class="muted" id="stringsMeta"></p>
+          <div id="stringsList" class="strings-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB: EMULATOR / ADB -->
+      <section class="tab-panel" id="tab-emulator">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>Estado de tu entorno Android local</h3>
+              <button class="btn btn-sm" id="btnRefreshEnv">Actualizar</button>
+            </div>
+            <div id="envStatusList" class="simple-list"></div>
+          </div>
+
+          <div class="card">
+            <h3>Emuladores locales (AVD)</h3>
+            <div id="avdsControlList" class="simple-list" style="margin-bottom:12px;"></div>
+            <div class="toolbar" style="margin-bottom:8px;">
+              <select id="emuProfileSelect" title="Perfil del dispositivo virtual">
+                <option value="small_phone">small_phone (ligero, ideal para 8 GB RAM)</option>
+                <option value="medium_phone" selected>medium_phone</option>
+                <option value="medium_tablet">medium_tablet</option>
+                <option value="foldable_1_1">foldable_1_1</option>
+                <option value="foldable_4_3">foldable_4_3</option>
+                <option value="small_desktop">small_desktop</option>
+              </select>
+              <button class="btn btn-primary btn-sm" id="btnCreateAvd">+ Crear emulador</button>
+            </div>
+            <div class="emu-options">
+              <label class="checkbox-label">
+                GPU:
+                <select id="emuGpuSelect" class="inline-select" title="Motor gráfico del emulador">
+                  <option value="swiftshader_indirect" selected>swiftshader_indirect (recomendado, evita pantalla negra)</option>
+                  <option value="angle_indirect">angle_indirect (Direct3D11)</option>
+                  <option value="host">host (GPU física)</option>
+                  <option value="auto">auto</option>
+                </select>
+              </label>
+              <label class="checkbox-label"><input type="checkbox" id="chkEmuNoBootAnim" checked /> Sin animación de inicio</label>
+              <label class="checkbox-label"><input type="checkbox" id="chkEmuCold" /> Arranque en frío</label>
+              <label class="checkbox-label"><input type="checkbox" id="chkEmuHeadless" /> Sin ventana</label>
+            </div>
+            <div id="adbConflictBanner" class="audit-item warning hidden" style="margin-top:10px;"></div>
+          </div>
+        </div>
+
+        <div class="card hidden" id="emuJobCard">
+          <div class="card-head">
+            <h3 id="emuJobTitle">Ejecutando tarea del emulador…</h3>
+            <span id="emuJobBadge" class="badge badge-info">En curso</span>
+          </div>
+          <pre id="emuJobLog" class="code-viewer compact"></pre>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>Dispositivos activos y ejecución del APK</h3>
+            <div id="devicesList" class="simple-list"></div>
+            <div class="action-bar" style="align-items:center;">
+              <select id="targetDeviceSelect" class="inline-select" disabled>
+                <option value="">Sin dispositivos activos</option>
+              </select>
+              <button class="btn btn-primary btn-sm" id="btnInstallApk" disabled>Instalar y abrir APK</button>
+              <button class="btn btn-sm" id="btnCaptureScreen" disabled>Capturar pantalla</button>
+            </div>
+            <pre id="installLog" class="code-viewer compact hidden" style="margin-top:10px;"></pre>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Vista en vivo (captura ADB)</h3>
+              <div class="badges-row">
+                <button class="btn btn-sm" data-keyevent="KEYCODE_BACK" disabled>Atrás</button>
+                <button class="btn btn-sm" data-keyevent="KEYCODE_HOME" disabled>Inicio</button>
+                <button class="btn btn-sm" data-keyevent="KEYCODE_APP_SWITCH" disabled>Recientes</button>
+              </div>
+            </div>
+            <div id="emuScreenWrap" class="emu-screen-wrap">
+              <p class="muted" style="margin:0;">Inicia un emulador o conecta un dispositivo por USB/ADB y pulsa <strong>Capturar pantalla</strong> para ver la app aquí.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Comandos de referencia (Android CLI)</h3>
+          <p class="muted" id="emuHintText">
+            RAM del equipo: <span id="envRamText">8 GB</span>. El emulador gráfico consume memoria mientras está encendido; ciérralo con <strong>Detener</strong> cuando termines tus pruebas.
+          </p>
+          <pre id="emuCommands" class="code-viewer compact"></pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
